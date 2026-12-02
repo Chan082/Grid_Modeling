@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Nhiệm vụ 4: Mô hình hóa TSP dạng ô lưới 2D, trực quan hóa lộ trình gBest của PSO rời rạc qua từng vòng lặp.">
+  <title>Nhiệm vụ 4 · Grid Modeling &amp; Visualization — PSO · TSP</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" role="img">
+            <defs>
+              <linearGradient id="markGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#38bdf8"/>
+                <stop offset="1" stop-color="#34d399"/>
+              </linearGradient>
+            </defs>
+            <rect x="3" y="3" width="34" height="34" rx="9" fill="none" stroke="url(#markGrad)" stroke-width="1.6"/>
+            <g stroke="url(#markGrad)" stroke-width="1" opacity=".55">
+              <path d="M13 6v28M27 6v28M6 13h28M6 27h28"/>
+            </g>
+            <circle cx="13" cy="13" r="2.6" fill="#fbbf24"/>
+            <circle cx="27" cy="13" r="2.6" fill="#fbbf24"/>
+            <circle cx="27" cy="27" r="2.6" fill="#fbbf24"/>
+            <circle cx="13" cy="27" r="2.6" fill="#fbbf24"/>
+            <path d="M13 13 27 27 13 27 27 13" fill="none" stroke="#34d399" stroke-width="1.7" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <h1>Nhiệm vụ 4 · Mô hình hóa dạng ô lưới</h1>
+          <p>PSO rời rạc giải TSP trên lưới 2D — quan sát <code>gBest</code> hội tụ qua từng vòng lặp</p>
+        </div>
+      </div>
+      <div class="topbar-meta">
+        <span class="pill" id="seedPill">seed: —</span>
+        <span class="pill pill-ok" id="connPill">—</span>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" aria-label="Bảng điều khiển">
+        <section class="card">
+          <h2><span class="num">01</span> Không gian lưới</h2>
+          <div class="field-row">
+            <label class="field">
+              <span>Rộng (W)</span>
+              <input id="gridW" type="number" min="8" max="40" step="1" value="20">
+            </label>
+            <label class="field">
+              <span>Cao (H)</span>
+              <input id="gridH" type="number" min="8" max="40" step="1" value="20">
+            </label>
+          </div>
+          <div class="field-row">
+            <label class="field">
+              <span>Số thành phố</span>
+              <input id="cityCount" type="number" min="4" max="30" step="1" value="14">
+            </label>
+            <label class="field">
+              <span>Mật độ vật cản (%)</span>
+              <input id="obstacleDensity" type="number" min="0" max="35" step="1" value="12">
+            </label>
+          </div>
+          <label class="field">
+            <span>Thước đo khoảng cách</span>
+            <select id="metric">
+              <option value="euclid" selected>Euclid — đường chéo √2</option>
+              <option value="manhattan">Manhattan — |Δx| + |Δy|</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Seed tái lập</span>
+            <input id="seed" type="text" value="grid-4" spellcheck="false" autocomplete="off">
+          </label>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btnRebuild" type="button">Tạo lưới</button>
+            <button class="btn" id="btnRandom" type="button">Ngẫu nhiên</button>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-ghost" id="btnEditObstacles" type="button" aria-pressed="false">✎ Sửa vật cản</button>
+            <button class="btn btn-ghost" id="btnClearObstacles" type="button">Xóa vật cản</button>
+          </div>
+          <p class="hint">Bật <b>Sửa vật cản</b> rồi kéo chuột trên lưới để thêm vùng cấm; giữ <kbd>Shift</kbd> hoặc chuột phải để xóa. Thành phố luôn nằm trên ô trống.</p>
+        </section>
+
+        <section class="card">
+          <h2><span class="num">02</span> Tham số PSO</h2>
+          <div class="field-row">
+            <label class="field">
+              <span>Số hạt</span>
+              <input id="particles" type="number" min="6" max="80" step="1" value="30">
+            </label>
+            <label class="field">
+              <span>Số vòng lặp</span>
+              <input id="maxIter" type="number" min="50" max="2000" step="50" value="400">
+            </label>
+          </div>
+          <div class="slider-field">
+            <label for="w">Quán tính <b>w = <span id="wVal">0.72</span></b></label>
+            <input id="w" type="range" min="0" max="0.99" step="0.01" value="0.72">
+          </div>
+          <div class="slider-field">
+            <label for="c1">Học cá nhân <b>c₁ = <span id="c1Val">1.50</span></b></label>
+            <input id="c1" type="range" min="0" max="3" step="0.05" value="1.5">
+          </div>
+          <div class="slider-field">
+            <label for="c2">Học xã hội <b>c₂ = <span id="c2Val">1.60</span></b></label>
+            <input id="c2" type="range" min="0" max="3" step="0.05" value="1.6">
+          </div>
+          <label class="check"><input id="twoOpt" type="checkbox" checked> Tinh chỉnh 2-opt cho gBest theo từng giai đoạn</label>
+          <p class="hint">PSO rời rạc dùng chuỗi hoán vị (swap) làm vận tốc. 2-opt chỉ sửa một vài cặp cạnh sau mỗi chặng vòng lặp, nhờ vậy lộ trình cải thiện dần qua hàng trăm vòng thay vì tối ưu ngay lập tức.</p>
+        </section>
+
+        <section class="card">
+          <h2><span class="num">03</span> Điều khiển &amp; hiển thị</h2>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btnPlay" type="button">▶ Chạy</button>
+            <button class="btn" id="btnStep" type="button">⏭ Từng bước</button>
+          </div>
+          <div class="btn-row">
+            <button class="btn" id="btnReset" type="button">↺ Chạy lại</button>
+            <button class="btn btn-ghost" id="btnPng" type="button">↓ PNG</button>
+            <button class="btn btn-ghost" id="btnCsv" type="button">↓ CSV</button>
+          </div>
+          <div class="slider-field">
+            <label for="speed">Tốc độ <b><span id="speedVal">40</span> vòng/giây</b></label>
+            <input id="speed" type="range" min="1" max="120" step="1" value="40">
+          </div>
+          <label class="check"><input id="showArrows" type="checkbox" checked> Mũi tên chiều đi</label>
+          <label class="check"><input id="showChords" type="checkbox" checked> Dây cung nối tâm thành phố</label>
+          <label class="check"><input id="showCrossing" type="checkbox" checked> Đánh dấu điểm giao cắt</label>
+        </section>
+
+        <section class="card card-note">
+          <h2><span class="num">04</span> Công thức</h2>
+          <div class="formula">
+            <div><span class="k">Euclid</span> d = √(Δx² + Δy²)</div>
+            <div><span class="k">Manhattan</span> d = |Δx| + |Δy|</div>
+            <div><span class="k">Vật cản</span> Dijkstra trên ô trống (4/8 láng giềng, không cắt góc)</div>
+            <div><span class="k">Mục tiêu</span> min Σ d(cᵢ, cᵢ₊₁) + d(cₙ, c₁)</div>
+          </div>
+        </section>
+      </aside>
+
+      <section class="stage" aria-label="Khu vực trực quan hóa">
+        <div class="map-card">
+          <div class="map-head">
+            <div class="map-title">
+              <strong>Bản đồ lưới <span id="gridLabel">20 × 20</span></strong>
+              <span class="muted" id="mapSub">—</span>
+            </div>
+            <div class="legend" aria-label="Chú giải">
+              <span><i class="dot dot-start"></i>Kho / xuất phát</span>
+              <span><i class="dot dot-city"></i>Thành phố</span>
+              <span><i class="line line-route"></i>gBest</span>
+              <span><i class="swatch swatch-obstacle"></i>Vật cản</span>
+            </div>
+          </div>
+
+          <div class="canvas-wrap" id="canvasWrap">
+            <canvas id="map"></canvas>
+            <div class="map-tooltip" id="mapTooltip" hidden></div>
+          </div>
+
+          <div class="map-foot">
+            <span id="statusLine">Sẵn sàng.</span>
+            <span id="cellReadout" class="mono">ô —</span>
+          </div>
+        </div>
+
+        <div class="warn" id="warnBanner" hidden></div>
+
+        <div class="stats" aria-live="polite">
+          <article class="stat">
+            <span class="stat-label">Vòng lặp</span>
+            <strong id="statIter">0 / 400</strong>
+            <small id="statPhase">khởi tạo</small>
+          </article>
+          <article class="stat stat-accent">
+            <span class="stat-label">gBest distance</span>
+            <strong id="statBest">—</strong>
+            <small id="statMetric">Euclid · đơn vị ô</small>
+          </article>
+          <article class="stat">
+            <span class="stat-label">Cải thiện</span>
+            <strong id="statImprove">—</strong>
+            <small id="statInitial">ban đầu —</small>
+          </article>
+          <article class="stat">
+            <span class="stat-label">Giao cắt</span>
+            <strong id="statCross">—</strong>
+            <small id="statCrossNote">theo dây cung</small>
+          </article>
+        </div>
+
+        <div class="bottom-grid">
+          <div class="card chart-card">
+            <div class="card-head">
+              <h3>Hội tụ gBest</h3>
+              <span class="muted mono" id="chartMeta">—</span>
+            </div>
+            <canvas id="chart"></canvas>
+            <div class="chart-legend">
+              <span><i class="line line-route"></i>tổng độ dài lộ trình</span>
+              <span><i class="line line-cross"></i>số giao cắt</span>
+            </div>
+          </div>
+
+          <div class="card timeline-card">
+            <div class="card-head">
+              <h3>Dòng thời gian</h3>
+              <span class="muted mono" id="timelineMeta">0 / 0</span>
+            </div>
+            <input id="timeline" type="range" min="0" max="0" value="0" aria-label="Chọn vòng lặp">
+            <div class="timeline-labels">
+              <span>vòng 0 · khởi tạo</span>
+              <span id="timelineNow">vòng 0</span>
+              <span id="timelineEnd">vòng 0</span>
+            </div>
+            <label class="check"><input id="followLive" type="checkbox" checked> Bám theo vòng lặp mới nhất</label>
+            <p class="hint">Kéo thanh trượt để tua lại lộ trình gBest tại bất kỳ vòng nào. Khi tua, PSO tạm dừng.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span>Nhiệm vụ 4 · Grid Modeling &amp; Visualization</span>
+      <span class="muted">PSO rời rạc + 2-opt · Canvas 2D thuần, không thư viện ngoài</span>
+    </footer>
+  </div>
+
+  <script src="js/rng.js"></script>
+  <script src="js/grid.js"></script>
+  <script src="js/pso.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
